@@ -126,24 +126,7 @@
         </RegistryKey>
       </Component>
 
-      <Component Id="MapiRegistration32" Directory="ProgramFilesFolder"
-                 Guid="*"
-                 Bitness="always32">
-        <RegistryKey Root="HKLM"
-                     Key="SOFTWARE\Clients\Mail">
-          <RegistryValue Type="string"
-                         Value="go-mapi" />
-        </RegistryKey>
-        <RegistryKey Root="HKLM"
-                     Key="SOFTWARE\Clients\Mail\go-mapi">
-          <RegistryValue Type="string"
-                         Value="go-mapi" />
-          <RegistryValue Name="DLLPath"
-                         Type="expandable"
-                         Value="[INSTALLFOLDER]interceptor\$(var.ProductVersion)\x86\go-mapi.dll"
-                         KeyPath="yes" />
-        </RegistryKey>
-      </Component>
+
 
       <Component Id="InstallMetadata" Bitness="always64" Guid="B85E45F6-6A7B-4C84-9E71-0D887195AF10">
         <RegistryKey Root="HKLM" Key="SOFTWARE\go-mapi">
@@ -166,7 +149,7 @@
         <RegistryKey Root="HKLM" Key="SOFTWARE\Clients\Mail\go-mapi">
           <RegistryValue Type="string" Value="go-mapi" />
           <RegistryValue Name="DLLPath" Type="expandable"
-                         Value="[INSTALLFOLDER]interceptor\$(var.ProductVersion)\AMD64\go-mapi.dll"
+                         Value="[INSTALLFOLDER]interceptor\$(var.ProductVersion)\%PROCESSOR_ARCHITECTURE%\go-mapi.dll"
                          KeyPath="yes" />
         </RegistryKey>
       </Component>
@@ -222,7 +205,20 @@
                   Impersonate="yes"
                   Return="asyncNoWait" />
 
+    <Binary Id="MunicipalRegistryCA"
+            SourceFile="$(var.SourceRegistryCA)" />
+
+    <CustomAction Id="TestRegistryCA"
+                  BinaryRef="MunicipalRegistryCA"
+                  DllEntry="TestRegistryCA"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
     <InstallExecuteSequence>
+      <Custom Action="TestRegistryCA"
+              After="InstallFiles"
+              Condition="NOT Installed" />
 
 
       <Custom Action="RestorePreviousMailClient" After="RemoveRegistryValues"

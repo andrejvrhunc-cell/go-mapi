@@ -11,7 +11,7 @@
       SourceX64=$(SourceX64);
       SourceX86=$(SourceX86);
 
-    </DefineConstants>
+    ;SourceRegistryCA=$(SourceRegistryCA)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Package.wxs" />
