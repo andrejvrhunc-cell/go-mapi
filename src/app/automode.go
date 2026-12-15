@@ -151,9 +151,11 @@ func (m *automode) draftOne(e mapi.EmailWithId) error {
 	ctx, cancel := context.WithTimeout(m.app.shutdownCtx, 30*time.Second)
 	defer cancel()
 
+	var draftID string
 	callErr := m.app.MakeAuthenticatedGmailCall(ctx, func(token string) (int, error) {
 		gc := mapi.NewGmailClientWithBase(token, gmailBaseURLOverride)
-		_, err := gc.CreateDraftContext(ctx, e.Message)
+		var err error
+		draftID, err = gc.CreateDraftContext(ctx, e.Message)
 		if err != nil {
 			// CreateDraftContext returns "token expired" on 401; everything else is 500.
 			// MakeAuthenticatedGmailCall uses 401 to trigger refresh-and-retry-once.
@@ -200,6 +202,7 @@ func (m *automode) draftOne(e mapi.EmailWithId) error {
 	}
 	// Clear arrival + error toasts for this email from Action Center (NOTIF-05).
 	clearToastForEmail(e.Id)
+	m.app.openGmailDraft(draftID)
 	m.emit("auto-draft-result", map[string]any{
 		"emailId": e.Id,
 		"success": true,

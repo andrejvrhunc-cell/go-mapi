@@ -630,9 +630,11 @@ func (a *App) CreateDraftForID(id string) error {
 	ctx, cancel := context.WithTimeout(a.shutdownCtx, 30*time.Second)
 	defer cancel()
 
+	var draftID string
 	callErr := a.MakeAuthenticatedGmailCall(ctx, func(token string) (int, error) {
 		gc := mapi.NewGmailClientWithBase(token, gmailBaseURLOverride)
-		_, err := gc.CreateDraftContext(ctx, target.Message)
+		var err error
+		draftID, err = gc.CreateDraftContext(ctx, target.Message)
 		if err != nil {
 			if err.Error() == "token expired" {
 				return 401, err
@@ -678,6 +680,7 @@ func (a *App) CreateDraftForID(id string) error {
 	}
 	// Clear the arrival + error toasts for this email from Action Center (NOTIF-05).
 	clearToastForEmail(id)
+	a.openGmailDraft(draftID)
 	if a.ctx != nil {
 		wruntime.EventsEmit(a.ctx, "auto-draft-result", map[string]any{
 			"emailId": id,
