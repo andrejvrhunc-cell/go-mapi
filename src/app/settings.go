@@ -53,7 +53,7 @@ type SettingsLoadResult struct {
 	Issue    *SettingsIssue `json:"issue,omitempty"`
 }
 
-const defaultMode = "manual"
+const defaultMode = "auto-draft"
 
 func defaultUpdateChannel() string {
 	if update.IsPrereleaseVersion(Version) {
@@ -77,7 +77,7 @@ func defaultAppSettings() AppSettings {
 	return AppSettings{
 		Mode:                defaultMode,
 		AutostartEnabled:    true,
-		UpdateChecksEnabled: true,
+		UpdateChecksEnabled: false,
 	}
 }
 

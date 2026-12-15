@@ -890,6 +890,11 @@ func (a *App) runGatedUpdateCheck(ctx context.Context) {
 // checkUpdates is the app's sole metadata check path. The engine decides
 // cadence, validates the response, and produces the action candidate.
 func (a *App) checkUpdates(ctx context.Context, force bool) error {
+	if isPolicyDisabled("DisableUpdateChecks") ||
+		isPolicyDisabled("DisableAutoUpdate") {
+		return nil
+	}
+
 	finish, admissionErr := a.beginMachineOperation(ctx)
 	if admissionErr != nil {
 		return admissionErr
