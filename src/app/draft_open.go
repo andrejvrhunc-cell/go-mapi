@@ -42,5 +42,5 @@ func (a *App) openGmailDraft(result string) {
 	} else {
 		logInfo("Gmail draft opening: message ID present")
 	}
-	logInfo("Gmail draft opening requested: %s", gmailURL)
+	logInfo("Gmail draft opening requested")
 }
