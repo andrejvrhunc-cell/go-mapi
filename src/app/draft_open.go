@@ -37,5 +37,10 @@ func (a *App) openGmailDraft(result string) {
 	}
 
 	wruntime.BrowserOpenURL(a.ctx, gmailURL)
-	logInfo("Gmail draft opening requested")
+	if messageID == "" {
+		logInfo("Gmail draft opening: message ID missing")
+	} else {
+		logInfo("Gmail draft opening: message ID present")
+	}
+	logInfo("Gmail draft opening requested: %s", gmailURL)
 }
