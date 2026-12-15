@@ -53,7 +53,11 @@ func NewGmailClientWithBase(token, baseURL string) *GmailClient {
 
 // DraftResponse represents a Gmail API draft creation response
 type DraftResponse struct {
-	ID string `json:"id"`
+	ID      string `json:"id"`
+	Message struct {
+		ID       string `json:"id"`
+		ThreadID string `json:"threadId"`
+	} `json:"message"`
 }
 
 // CreateDraft creates a Gmail draft from a MailMessage, including attachments.
@@ -120,6 +124,10 @@ func (gc *GmailClient) CreateDraftContext(ctx context.Context, msg *MailMessage)
 	var draft DraftResponse
 	if err := json.NewDecoder(resp.Body).Decode(&draft); err != nil {
 		return "", fmt.Errorf("failed to parse response: %w", err)
+	}
+
+	if draft.Message.ID != "" {
+		return draft.ID + "|" + draft.Message.ID + "|" + draft.Message.ThreadID, nil
 	}
 
 	return draft.ID, nil

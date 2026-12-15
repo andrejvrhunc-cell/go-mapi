@@ -7,15 +7,17 @@ import (
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-func (a *App) openGmailDraft(draftID string) {
+func (a *App) openGmailDraft(result string) {
 	if a.ctx == nil || gmailBaseURLOverride != "" {
 		return
 	}
 
-	draftID = strings.TrimSpace(draftID)
-	if draftID == "" {
-		logError("Gmail draft opening: missing draft ID")
-		return
+	parts := strings.SplitN(result, "|", 3)
+
+	messageID := ""
+
+	if len(parts) > 1 {
+		messageID = strings.TrimSpace(parts[1])
 	}
 
 	status := a.GetAuthStatus()
@@ -26,10 +28,13 @@ func (a *App) openGmailDraft(draftID string) {
 		return
 	}
 
-	gmailURL := "https://mail.google.com/mail/u/" +
-		url.PathEscape(email) +
-		"/#drafts?compose=" +
-		url.QueryEscape(draftID)
+	gmailURL := "https://mail.google.com/mail/?authuser=" +
+		url.QueryEscape(email) +
+		"#drafts"
+
+	if messageID != "" {
+		gmailURL += "/" + url.PathEscape(messageID)
+	}
 
 	wruntime.BrowserOpenURL(a.ctx, gmailURL)
 	logInfo("Gmail draft opening requested")
