@@ -10,7 +10,7 @@
       SourceAppExe=$(SourceAppExe);
       SourceX64=$(SourceX64);
       SourceX86=$(SourceX86);
-      
+
     </DefineConstants>
   </PropertyGroup>
   <ItemGroup>

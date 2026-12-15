@@ -46,7 +46,7 @@ $args = @(
     '--no-incremental',
     "-p:OutputName=$outputName",
     "-p:MsiProductVersion=$msiVersion",
-    "-p:ProductVersion=$cleanVersion",
+    "-p:ProductVersion=4.0.1",
     "-p:SourceAppExe=$([System.IO.Path]::GetFullPath($AppExePath))",
     "-p:SourceX64=$([System.IO.Path]::GetFullPath($X64DllPath))",
     "-p:SourceX86=$([System.IO.Path]::GetFullPath($X86DllPath))",

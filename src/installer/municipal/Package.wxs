@@ -3,7 +3,7 @@
   <Package Name="Gmail MAPI - Obcina Zelezniki"
            Manufacturer="Obcina Zelezniki"
            Version="$(var.MsiProductVersion)"
-           UpgradeCode="2E050A24-94A2-4FC9-B176-C5CCC1225FE6"
+           UpgradeCode="8D69B8A1-7F53-4EBC-91A4-28B3F906D521"
            Scope="perMachine"
            InstallerVersion="500"
            Compressed="yes">
@@ -12,10 +12,18 @@
 
     <!-- Upgrade both current v4/beta-Suite and beta-System MSI families cleanly -->
     <MajorUpgrade Schedule="afterInstallInitialize"
-                  AllowSameVersionUpgrades="yes"
+                  AllowSameVersionUpgrades="no"
                   DowngradeErrorMessage="A newer version of go-mapi is already installed." />
+
+    <Upgrade Id="2E050A24-94A2-4FC9-B176-C5CCC1225FE6">
+      <UpgradeVersion Minimum="0.0.0"
+                      IncludeMinimum="yes"
+                      OnlyDetect="yes"
+                      Property="ORIGINAL_SUITE_FOUND" />
+    </Upgrade>
+
     <Upgrade Id="B3C97B33-3F10-47CA-9FA7-24EE3B75E325">
-      <UpgradeVersion Minimum="0.0.0.0" IncludeMinimum="yes" Property="OLD_SYSTEM_MSI_FOUND" />
+      <UpgradeVersion Minimum="0.0.0.0" IncludeMinimum="yes" OnlyDetect="yes" Property="OLD_SYSTEM_MSI_FOUND" />
     </Upgrade>
 
     <!-- Clean-cut v3.0 NSIS guard: block side-by-side install over legacy NSIS -->
@@ -30,6 +38,10 @@
             Message="go-mapi v3.x is installed. Please uninstall go-mapi from Settings &gt; Apps before installing v4.0 (you will sign in to Gmail again afterward)." />
 
     <!-- Enterprise opt-out properties -->
+
+    <Launch Condition="NOT ORIGINAL_SUITE_FOUND AND NOT OLD_SYSTEM_MSI_FOUND"
+            Message="Please uninstall the original go-mapi MSI before installing the municipal version." />
+
     <Property Id="AUTOSTART" Value="1" Secure="yes" />
     <Property Id="AUTOUPDATE" Value="0" Secure="yes" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/marcfargas/go-mapi" />
@@ -64,7 +76,7 @@
           <Directory Id="INTERCEPTOR_VER" Name="$(var.ProductVersion)">
             <Directory Id="INTERCEPTOR_AMD64" Name="AMD64" />
             <Directory Id="INTERCEPTOR_X86" Name="x86" />
-            
+
           </Directory>
         </Directory>
       </Directory>
@@ -95,9 +107,7 @@
       <Component Id="InterceptorX86" Directory="INTERCEPTOR_X86" Guid="5D4E6D02-4982-47A2-82FA-147FA218218A">
         <File Id="GoMapiDllX86" Source="$(var.SourceX86)" Name="go-mapi.dll" KeyPath="yes" />
       </Component>
-      <Component Id="InterceptorARM64" Directory="INTERCEPTOR_ARM64" Guid="A91E7C34-8B12-4F5A-9D21-6E8B3F0A1C44">
-        <File Id="GoMapiDllARM64" Source="$(var.SourceArm64)" Name="go-mapi.dll" KeyPath="yes" />
-      </Component>
+
     </ComponentGroup>
 
     <ComponentGroup Id="RegistryComponents" Directory="INSTALLFOLDER">
@@ -116,7 +126,7 @@
         </RegistryKey>
       </Component>
 
-      <Component Id="MapiRegistration32"
+      <Component Id="MapiRegistration32" Directory="ProgramFilesFolder"
                  Guid="*"
                  Bitness="always32">
         <RegistryKey Root="HKLM"
@@ -135,7 +145,7 @@
         </RegistryKey>
       </Component>
 
-      <Component Id="InstallMetadata" Guid="B85E45F6-6A7B-4C84-9E71-0D887195AF10">
+      <Component Id="InstallMetadata" Bitness="always64" Guid="B85E45F6-6A7B-4C84-9E71-0D887195AF10">
         <RegistryKey Root="HKLM" Key="SOFTWARE\go-mapi">
           <RegistryValue Name="InstallDir" Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
           <RegistryValue Name="Version" Type="string" Value="$(var.ProductVersion)" />
@@ -156,7 +166,7 @@
         <RegistryKey Root="HKLM" Key="SOFTWARE\Clients\Mail\go-mapi">
           <RegistryValue Type="string" Value="go-mapi" />
           <RegistryValue Name="DLLPath" Type="expandable"
-                         Value="[INSTALLFOLDER]interceptor\$(var.ProductVersion)\%PROCESSOR_ARCHITECTURE%\go-mapi.dll"
+                         Value="[INSTALLFOLDER]interceptor\$(var.ProductVersion)\AMD64\go-mapi.dll"
                          KeyPath="yes" />
         </RegistryKey>
       </Component>
@@ -184,11 +194,11 @@
     </ComponentGroup>
 
     <!-- Declarative SYSTEM Scheduled Task for hourly background auto-updates via WixQuietExec -->
-    
-    
 
-    
-    
+
+
+
+
 
     <!-- Restore previous default Simple MAPI client on full uninstall -->
     <SetProperty Id="RestorePreviousMailClient"
@@ -213,8 +223,8 @@
                   Return="asyncNoWait" />
 
     <InstallExecuteSequence>
-      
-      
+
+
       <Custom Action="RestorePreviousMailClient" After="RemoveRegistryValues"
               Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND SAVED_PREVIOUS_MAIL_CLIENT" />
       <Custom Action="LaunchGoMapi" After="InstallFinalize"
