@@ -56,19 +56,8 @@
                            RebootPrompt="no" />
 
     <!-- Save previous default Simple MAPI client on fresh install so uninstall can restore it -->
-    <Property Id="CURRENT_MAIL_CLIENT">
-      <RegistrySearch Id="ReadCurrentMailClient"
-                      Root="HKLM"
-                      Key="SOFTWARE\Clients\Mail"
-                      Type="raw" />
-    </Property>
-    <Property Id="SAVED_PREVIOUS_MAIL_CLIENT">
-      <RegistrySearch Id="ReadSavedMailClient"
-                      Root="HKLM"
-                      Key="SOFTWARE\go-mapi"
-                      Name="PreviousMailClient"
-                      Type="raw" />
-    </Property>
+
+
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="go-mapi">
@@ -135,17 +124,10 @@
         </RegistryKey>
       </Component>
 
-      <Component Id="SavePreviousMailClient" Guid="3A189937-C45A-4B61-A53B-084D0C41E920"
-                 Condition="NOT Installed AND CURRENT_MAIL_CLIENT AND CURRENT_MAIL_CLIENT &lt;&gt; &quot;go-mapi&quot;">
-        <RegistryKey Root="HKLM" Key="SOFTWARE\go-mapi">
-          <RegistryValue Name="PreviousMailClient" Type="string" Value="[CURRENT_MAIL_CLIENT]" KeyPath="yes" />
-        </RegistryKey>
-      </Component>
+
 
       <Component Id="MapiRegistration" Bitness="always64" Guid="0A4C7245-64E0-430A-9DF5-8D11428D29D7">
-        <RegistryKey Root="HKLM" Key="SOFTWARE\Clients\Mail">
-          <RegistryValue Type="string" Value="go-mapi" />
-        </RegistryKey>
+
         <RegistryKey Root="HKLM" Key="SOFTWARE\Clients\Mail\go-mapi">
           <RegistryValue Type="string" Value="go-mapi" />
           <RegistryValue Name="DLLPath" Type="expandable"
@@ -184,16 +166,8 @@
 
 
     <!-- Restore previous default Simple MAPI client on full uninstall -->
-    <SetProperty Id="RestorePreviousMailClient"
-                 Value="&quot;[System64Folder]reg.exe&quot; add &quot;HKLM\SOFTWARE\Clients\Mail&quot; /ve /t REG_SZ /d &quot;[SAVED_PREVIOUS_MAIL_CLIENT]&quot; /f"
-                 Before="RestorePreviousMailClient"
-                 Sequence="execute" />
-    <CustomAction Id="RestorePreviousMailClient"
-                  BinaryRef="Wix4UtilCA_X64"
-                  DllEntry="WixQuietExec64"
-                  Execute="deferred"
-                  Impersonate="no"
-                  Return="ignore" />
+
+
 
     <!-- Relaunch go-mapi in the user's tray after interactive/passive installs (UILevel > 2).
          Silent SYSTEM installs (UILevel = 2) rely on Windows Restart Manager above so no
@@ -221,8 +195,7 @@
               Condition="NOT Installed" />
 
 
-      <Custom Action="RestorePreviousMailClient" After="RemoveRegistryValues"
-              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND SAVED_PREVIOUS_MAIL_CLIENT" />
+
       <Custom Action="LaunchGoMapi" After="InstallFinalize"
               Condition="NOT REMOVE AND UILevel &gt; 2" />
     </InstallExecuteSequence>
