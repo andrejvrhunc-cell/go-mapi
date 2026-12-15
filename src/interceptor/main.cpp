@@ -59,6 +59,28 @@ ULONG STDAPICALLTYPE MAPISendDocuments(
     return go_mapi::MapiImpl::MAPISendDocuments(ulUIParam, lpszDelimChar, lpszFilePaths, lpszFileNames, ulReserved);
 }
 
+// Legacy Simple MAPI clients may resolve all entry points at startup.
+// These operations are not implemented; report MAPI_E_NOT_SUPPORTED (26).
+// Never report success for an operation that was not performed.
+ULONG STDAPICALLTYPE MAPIAddress(LHANDLE, ULONG_PTR, LPSTR, ULONG, LPSTR,
+    ULONG, LPMapiRecipDesc, FLAGS, ULONG, ULONG* count, LPMapiRecipDesc* recips) {
+    if (count) *count = 0;
+    if (recips) *recips = nullptr;
+    return 26;
+}
+ULONG STDAPICALLTYPE MAPIDeleteMail(LHANDLE, ULONG_PTR, LPSTR, FLAGS, ULONG) { return 26; }
+ULONG STDAPICALLTYPE MAPIDetails(LHANDLE, ULONG_PTR, LPMapiRecipDesc, FLAGS, ULONG) { return 26; }
+ULONG STDAPICALLTYPE MAPIFindNext(LHANDLE, ULONG_PTR, LPSTR, LPSTR, FLAGS, ULONG, LPSTR) { return 26; }
+ULONG STDAPICALLTYPE MAPIReadMail(LHANDLE, ULONG_PTR, LPSTR, FLAGS, ULONG, LPMapiMessage* message) {
+    if (message) *message = nullptr;
+    return 26;
+}
+ULONG STDAPICALLTYPE MAPIResolveName(LHANDLE, ULONG_PTR, LPSTR, FLAGS, ULONG, LPMapiRecipDesc* recip) {
+    if (recip) *recip = nullptr;
+    return 26;
+}
+ULONG STDAPICALLTYPE MAPISaveMail(LHANDLE, ULONG_PTR, LPMapiMessage, FLAGS, ULONG, LPSTR) { return 26; }
+
 }  // extern "C"
 
 // DLL Entry Point

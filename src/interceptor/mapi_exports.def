@@ -7,3 +7,10 @@ EXPORTS
     MAPILogoff
     MAPIFreeBuffer
     MAPISendDocuments
+    MAPIAddress
+    MAPIDeleteMail
+    MAPIDetails
+    MAPIFindNext
+    MAPIReadMail
+    MAPIResolveName
+    MAPISaveMail
