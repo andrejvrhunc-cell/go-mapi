@@ -46,8 +46,7 @@
     <Property Id="AUTOUPDATE" Value="0" Secure="yes" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/marcfargas/go-mapi" />
 
-    <!-- Close running go-mapi.exe cleanly before file replacement (never Explorer/Office);
-         LaunchGoMapi relaunches it into the tray after InstallFinalize. -->
+
     <Property Id="MSIRMSHUTDOWN" Value="2" />
     <util:CloseApplication Id="CloseGoMapi"
                            Target="go-mapi.exe"
@@ -134,10 +133,11 @@
                          Type="string"
                          Value="[INSTALLFOLDER]interceptor\$(var.ProductVersion)\x86\go-mapi.dll"
                          KeyPath="yes" />
-          <RegistryValue Name="DLLPathEx"
-                         Type="string"
-                         Value="[INSTALLFOLDER]interceptor\$(var.ProductVersion)\AMD64\go-mapi.dll" />
         </RegistryKey>
+          <RemoveRegistryValue Id="RemoveLegacyDLLPathEx"
+                               Root="HKLM"
+                               Key="SOFTWARE\Clients\Mail\go-mapi"
+                               Name="DLLPathEx" />
       </Component>
 
       <Component Id="AutostartRegistration" Guid="6F7B8A9C-3D2E-4F1A-B0C9-8E7D6C5B4A31"
@@ -173,21 +173,20 @@
 
 
 
-    <!-- Relaunch go-mapi in the user's tray after interactive/passive installs (UILevel > 2).
-         Silent SYSTEM installs (UILevel = 2) rely on Windows Restart Manager above so no
-         Session 0 GUI process is spawned. Single-instance mutex deduplicates if RM also restarts it. -->
-    <CustomAction Id="LaunchGoMapi"
-                  FileRef="GoMapiExeFile"
-                  ExeCommand="--startup"
-                  Execute="immediate"
-                  Impersonate="yes"
-                  Return="asyncNoWait" />
+
+
 
     <Binary Id="MunicipalRegistryCA"
             SourceFile="$(var.SourceRegistryCA)" />
 
 
 
+
+    <CustomAction Id="PrepareRegistry"
+                  BinaryRef="MunicipalRegistryCA"
+                  DllEntry="PrepareRegistry"
+                  Execute="immediate"
+                  Return="check" />
 
     <CustomAction Id="SnapshotRegistry"
                   BinaryRef="MunicipalRegistryCA"
@@ -240,32 +239,29 @@
             Message="Windows Installer rollback must be enabled." />
 
     <InstallExecuteSequence>
+      <Custom Action="PrepareRegistry"
+              After="WriteRegistryValues"
+              Condition="(NOT Installed AND NOT WIX_UPGRADE_DETECTED) OR (REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE)" />
+
       <Custom Action="RollbackRegistry"
-              After="RemoveExistingProducts"
-              Condition="(NOT Installed OR REMOVE=&quot;ALL&quot;) AND NOT UPGRADINGPRODUCTCODE" />
+              After="PrepareRegistry"
+              Condition="(NOT Installed AND NOT WIX_UPGRADE_DETECTED) OR (REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE)" />
 
       <Custom Action="SnapshotRegistry"
               After="RollbackRegistry"
-              Condition="(NOT Installed OR REMOVE=&quot;ALL&quot;) AND NOT UPGRADINGPRODUCTCODE" />
-
-      <Custom Action="RestoreRegistry"
-              After="SnapshotRegistry"
-              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+              Condition="(NOT Installed AND NOT WIX_UPGRADE_DETECTED) OR (REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE)" />
 
       <Custom Action="ActivateRegistry"
-              After="WriteRegistryValues"
-              Condition="NOT Installed AND NOT REMOVE" />
+              After="SnapshotRegistry"
+              Condition="NOT Installed AND NOT WIX_UPGRADE_DETECTED AND NOT REMOVE" />
+
+      <Custom Action="RestoreRegistry"
+              After="ActivateRegistry"
+              Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
 
       <Custom Action="CommitRegistry"
-              After="ActivateRegistry"
-              Condition="(NOT Installed OR REMOVE=&quot;ALL&quot;) AND NOT UPGRADINGPRODUCTCODE" />
-
-
-
-
-
-      <Custom Action="LaunchGoMapi" After="InstallFinalize"
-              Condition="NOT REMOVE AND UILevel &gt; 2" />
+              After="RestoreRegistry"
+              Condition="(NOT Installed AND NOT WIX_UPGRADE_DETECTED) OR (REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE)" />
     </InstallExecuteSequence>
   </Package>
 </Wix>

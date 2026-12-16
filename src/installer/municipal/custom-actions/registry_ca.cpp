@@ -6,6 +6,7 @@
 #include <msiquery.h>
 #include <vector>
 #include <string>
+#include <objbase.h>
 
 static constexpr wchar_t MAIL_KEY[] =
     L"SOFTWARE\\Clients\\Mail";
@@ -257,24 +258,129 @@ static UINT Fail(MSIHANDLE h, const wchar_t* message)
     return ERROR_INSTALL_FAILURE;
 }
 
+
+static bool TransactionPath(
+    MSIHANDLE h,
+    std::wstring& path)
+{
+    wchar_t id[64] = {};
+    DWORD size = 64;
+
+    if (MsiGetPropertyW(
+            h, L"CustomActionData", id, &size)
+        != ERROR_SUCCESS)
+        return false;
+
+    if (size != 38)
+        return false;
+
+    GUID guid{};
+
+    if (FAILED(CLSIDFromString(id, &guid)))
+        return false;
+
+    wchar_t canonical[40] = {};
+
+    if (!StringFromGUID2(guid, canonical, 40))
+        return false;
+
+    path = std::wstring(STATE_KEY)
+         + L"\\Transactions\\"
+         + canonical;
+
+    return true;
+}
+
+static LONG DeleteTransaction(
+    const std::wstring& path)
+{
+    HKEY key = nullptr;
+
+    LONG rc = RegOpenKeyExW(
+        HKEY_LOCAL_MACHINE,
+        STATE_KEY,
+        0,
+        KEY_WRITE | KEY_READ | KEY_WOW64_64KEY,
+        &key);
+
+    if (rc == ERROR_FILE_NOT_FOUND ||
+        rc == ERROR_PATH_NOT_FOUND)
+        return ERROR_SUCCESS;
+
+    if (rc != ERROR_SUCCESS)
+        return rc;
+
+    std::wstring relative =
+        path.substr(wcslen(STATE_KEY) + 1);
+
+    rc = RegDeleteTreeW(key, relative.c_str());
+
+    RegCloseKey(key);
+
+    if (rc == ERROR_FILE_NOT_FOUND ||
+        rc == ERROR_PATH_NOT_FOUND)
+        return ERROR_SUCCESS;
+
+    return rc;
+}
+
+extern "C" __declspec(dllexport)
+UINT __stdcall PrepareRegistry(MSIHANDLE h)
+{
+    GUID guid{};
+
+    if (FAILED(CoCreateGuid(&guid)))
+        return Fail(h, L"Gmail MAPI: GUID creation failed.");
+
+    wchar_t id[40] = {};
+
+    if (!StringFromGUID2(guid, id, 40))
+        return ERROR_INSTALL_FAILURE;
+
+    const wchar_t* actions[] = {
+        L"SnapshotRegistry",
+        L"ActivateRegistry",
+        L"RestoreRegistry",
+        L"RollbackRegistry",
+        L"CommitRegistry"
+    };
+
+    for (const auto* action : actions) {
+        if (MsiSetPropertyW(h, action, id)
+            != ERROR_SUCCESS)
+            return ERROR_INSTALL_FAILURE;
+    }
+
+    return ERROR_SUCCESS;
+}
+
+
 extern "C" __declspec(dllexport)
 UINT __stdcall SnapshotRegistry(MSIHANDLE h)
 {
-    RegistryValue mail, state, pending;
+    std::wstring path;
+
+    if (!TransactionPath(h, path))
+        return Fail(h, L"Gmail MAPI: invalid transaction ID.");
+
+    RegistryValue mail, state, pending, legacyState;
 
     if (ReadValue(STATE_KEY, TX_MAIL, pending) != ERROR_SUCCESS ||
-        pending.exists)
-        return Fail(h, L"Gmail MAPI: unresolved transaction.");
+        ReadValue(STATE_KEY, TX_STATE, legacyState) != ERROR_SUCCESS ||
+        pending.exists || legacyState.exists)
+        return Fail(h, L"Gmail MAPI: unresolved legacy transaction.");
 
     if (ReadValue(MAIL_KEY, nullptr, mail) != ERROR_SUCCESS ||
         ReadValue(STATE_KEY, ORIGINAL, state) != ERROR_SUCCESS)
         return Fail(h, L"Gmail MAPI: snapshot read failed.");
 
-    if (WriteValue(STATE_KEY, TX_STATE, Pack(state)) != ERROR_SUCCESS)
-        return Fail(h, L"Gmail MAPI: state snapshot failed.");
+    if (WriteValue(path.c_str(), L"Mail", Pack(mail)) != ERROR_SUCCESS ||
+        WriteValue(path.c_str(), L"State", Pack(state)) != ERROR_SUCCESS)
+        return Fail(h, L"Gmail MAPI: snapshot write failed.");
 
-    if (WriteValue(STATE_KEY, TX_MAIL, Pack(mail)) != ERROR_SUCCESS)
-        return Fail(h, L"Gmail MAPI: mail snapshot failed.");
+    if (WriteValue(path.c_str(), L"Ready",
+                   StringValue(L"1")) != ERROR_SUCCESS)
+        return Fail(h, L"Gmail MAPI: snapshot marker failed.");
 
     Log(h, L"Gmail MAPI: transaction snapshot saved.");
     return ERROR_SUCCESS;
@@ -339,17 +445,28 @@ UINT __stdcall RestoreRegistry(MSIHANDLE h)
     return ERROR_SUCCESS;
 }
 
+
 extern "C" __declspec(dllexport)
 UINT __stdcall RollbackRegistry(MSIHANDLE h)
 {
-    RegistryValue mail, state, oldMail, oldState;
+    std::wstring path;
 
-    if (ReadValue(STATE_KEY, TX_MAIL, mail) != ERROR_SUCCESS ||
-        ReadValue(STATE_KEY, TX_STATE, state) != ERROR_SUCCESS)
+    if (!TransactionPath(h, path))
+        return ERROR_INSTALL_FAILURE;
+
+    RegistryValue ready, mail, state, oldMail, oldState;
+
+    if (ReadValue(path.c_str(), L"Ready", ready) != ERROR_SUCCESS)
+        return ERROR_INSTALL_FAILURE;
+
+    if (!ready.exists) {
+        return DeleteTransaction(path) == ERROR_SUCCESS
+            ? ERROR_SUCCESS : ERROR_INSTALL_FAILURE;
+    }
+
+    if (ReadValue(path.c_str(), L"Mail", mail) != ERROR_SUCCESS ||
+        ReadValue(path.c_str(), L"State", state) != ERROR_SUCCESS)
         return Fail(h, L"Gmail MAPI: rollback read failed.");
-
-    if (!mail.exists)
-        return ERROR_SUCCESS;
 
     if (!Unpack(mail, oldMail) || !Unpack(state, oldState))
         return Fail(h, L"Gmail MAPI: invalid rollback snapshot.");
@@ -358,8 +475,7 @@ UINT __stdcall RollbackRegistry(MSIHANDLE h)
         WriteValue(STATE_KEY, ORIGINAL, oldState) != ERROR_SUCCESS)
         return Fail(h, L"Gmail MAPI: rollback restore failed.");
 
-    if (WriteValue(STATE_KEY, TX_MAIL, RegistryValue{}) != ERROR_SUCCESS ||
-        WriteValue(STATE_KEY, TX_STATE, RegistryValue{}) != ERROR_SUCCESS)
+    if (DeleteTransaction(path) != ERROR_SUCCESS)
         return Fail(h, L"Gmail MAPI: rollback cleanup failed.");
 
     Log(h, L"Gmail MAPI: rollback completed.");
@@ -369,8 +485,12 @@ UINT __stdcall RollbackRegistry(MSIHANDLE h)
 extern "C" __declspec(dllexport)
 UINT __stdcall CommitRegistry(MSIHANDLE h)
 {
-    if (WriteValue(STATE_KEY, TX_MAIL, RegistryValue{}) != ERROR_SUCCESS ||
-        WriteValue(STATE_KEY, TX_STATE, RegistryValue{}) != ERROR_SUCCESS)
+    std::wstring path;
+
+    if (!TransactionPath(h, path))
+        return ERROR_INSTALL_FAILURE;
+
+    if (DeleteTransaction(path) != ERROR_SUCCESS)
         return Fail(h, L"Gmail MAPI: transaction cleanup failed.");
 
     Log(h, L"Gmail MAPI: transaction committed.");

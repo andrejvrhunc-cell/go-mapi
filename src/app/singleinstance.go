@@ -49,8 +49,22 @@ var (
 // lastErr=0 (success) instead of ERROR_ALREADY_EXISTS, treated itself as the
 // first instance, kept its CreateMutex handle, and proceeded into wails.Run —
 // so multiple processes coexisted instead of single-instance enforcement.
+
+// userScopedObjectName isolates named kernel objects by Windows
+// user SID while retaining Local session isolation.
+func userScopedObjectName(base string) (*uint16, error) {
+	token := windows.GetCurrentProcessToken()
+	user, err := token.GetTokenUser()
+	if err != nil {
+		return nil, fmt.Errorf("get Windows user SID: %w", err)
+	}
+	return windows.UTF16PtrFromString(
+		base + "-" + user.User.Sid.String(),
+	)
+}
+
 func acquireSingleInstance() (raised bool, err error) {
-	name, err := windows.UTF16PtrFromString(mutexName)
+	name, err := userScopedObjectName(mutexName)
 	if err != nil {
 		return false, fmt.Errorf("utf16 mutex name: %w", err)
 	}
@@ -84,7 +98,11 @@ func acquireSingleInstance() (raised bool, err error) {
 	// our window isn't up yet; the dispatcher goroutine (started in app.startup) waits on it.
 	//
 	// Same correctness note as CreateMutex: use the err return, not GetLastError.
-	evtName, _ := windows.UTF16PtrFromString(raiseEventName)
+	evtName, err := userScopedObjectName(raiseEventName)
+	if err != nil {
+		releaseSingleInstance()
+		return false, err
+	}
 	evt, evtErr := windows.CreateEvent(nil, 0 /* auto-reset */, 0 /* non-signaled */, evtName)
 	if evt == 0 {
 		logError("createevent for raise transport: %v", evtErr)
@@ -97,7 +115,11 @@ func acquireSingleInstance() (raised bool, err error) {
 	} else {
 		eventHandle = evt
 	}
-	shutdownName, _ := windows.UTF16PtrFromString(shutdownEventName)
+	shutdownName, err := userScopedObjectName(shutdownEventName)
+	if err != nil {
+		releaseSingleInstance()
+		return false, err
+	}
 	shutdownEvent, shutdownErr := windows.CreateEvent(nil, 0, 0, shutdownName)
 	if shutdownEvent == 0 {
 		logError("createevent for handoff shutdown transport: %v", shutdownErr)
@@ -109,7 +131,7 @@ func acquireSingleInstance() (raised bool, err error) {
 }
 
 func requestExistingInstanceShutdown() error {
-	name, err := windows.UTF16PtrFromString(shutdownEventName)
+	name, err := userScopedObjectName(shutdownEventName)
 	if err != nil {
 		return err
 	}
@@ -140,7 +162,7 @@ func waitForShutdownSignal(done <-chan struct{}, onShutdown func()) {
 }
 
 func waitForExistingInstanceExit(timeout time.Duration) error {
-	name, err := windows.UTF16PtrFromString(mutexName)
+	name, err := userScopedObjectName(mutexName)
 	if err != nil {
 		return err
 	}
@@ -163,7 +185,7 @@ func waitForExistingInstanceExit(timeout time.Duration) error {
 //
 // This is the ONLY raise transport in the primary code path. FindWindowW is NOT used.
 func raiseExistingInstance() error {
-	name, err := windows.UTF16PtrFromString(raiseEventName)
+	name, err := userScopedObjectName(raiseEventName)
 	if err != nil {
 		return fmt.Errorf("utf16 event name: %w", err)
 	}
